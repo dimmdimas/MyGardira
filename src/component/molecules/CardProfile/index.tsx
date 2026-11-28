@@ -1,16 +1,20 @@
 import { Gap } from "@/component/atoms";
-import { dummyProfile } from "@/image/illustrator";
+import { dummyProfile, logo } from "@/image/illustrator";
 import { Image, StyleSheet, Text, View } from "react-native";
 
-export function Card() {
+export function CardProfile() {
     return (
         <View style={styles.card}>
-            <View style={styles.profileWrap}>
-                <Image source={dummyProfile} style={styles.photoProfile} />
-                <View>
-                    <Text style={styles.text}>Welcome</Text>
-                    <Text style={styles.name}>Tomat</Text>
+            <View style={styles.containerProfile}>
+                <View style={styles.profileWrap}>
+                    <Image source={dummyProfile} style={styles.photoProfile} />
+                    <View> 
+                        <Text style={styles.text}>Welcome</Text>
+                        <Text style={styles.name}>Tomat</Text>
+                    </View>
+                    
                 </View>
+                <Image source={logo} style={styles.logoCard} />
             </View>
 
             <View style={styles.dataRank}>
@@ -41,12 +45,17 @@ const styles = StyleSheet.create({
         backgroundColor: '#FFD54F',
         padding: 26,
         borderBottomLeftRadius: 30,
-        borderBottomRightRadius: 30
+        borderBottomRightRadius: 30,
+    },
+    containerProfile: {
+      flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'flex-start',
     },
     profileWrap: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginBottom: 23
+        marginBottom: 23,
     },
     photoProfile: {
         height: 80,
@@ -59,9 +68,14 @@ const styles = StyleSheet.create({
         fontWeight: '400'
     },
     name: {
-        fontSize: 16,
-        fontWeight: '600',
+        fontSize: 18,
+        fontWeight: '700',
         marginTop: 5
+    },
+    logoCard: {
+        width: 80,
+        height: 30,
+        resizeMode: 'contain',
     },
     dataRank: {
         flexDirection: 'row',
@@ -80,7 +94,7 @@ const styles = StyleSheet.create({
         fontWeight: '800'
     },
     typeRank: {
-        fontSize: 12,
+        fontSize: 14,
         fontWeight: '400'
     }
 })
