@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, Car, Mcy } from "@/image/icons";
+import { Fonts } from "@/utils/fonts";
 import { StyleSheet, Text, View } from "react-native";
 
 interface iCardAch {
@@ -12,7 +13,7 @@ export function CardAchievement({ type, ppd, arrow }: iCardAch) {
     const isMcy = type === "motorcycle"
 
     return (
-        <View style={[styles.cardContainer, {backgroundColor: isUp ? '#2BBE52' : '#D94143'}]}>
+        <View style={[styles.cardContainer, { backgroundColor: isUp ? '#2BBE52' : '#D94143' }]}>
             <View style={styles.IconWarp}>
                 {isMcy ? (
                     <Mcy style={styles.IconMcyCar} />
@@ -55,12 +56,12 @@ const styles = StyleSheet.create({
     },
     numberPPD: {
         fontSize: 25,
-        fontWeight: '700',
+        fontFamily: Fonts.bold,
         color: '#FFFFFF',
     },
     title: {
         fontSize: 14,
-        fontWeight: '400',
+        fontFamily: Fonts.medium,
         color: '#FFFFFF',
     },
     IconWarp: {
@@ -68,7 +69,7 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
     },
     IconMcyCar: {
-        height: 25
+        color: '#ffffff'
     },
     IconArrow: {
         height: 20,

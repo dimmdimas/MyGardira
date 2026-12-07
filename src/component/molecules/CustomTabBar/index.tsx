@@ -1,4 +1,5 @@
 import { Home, Leaderboard, Performance, Profile } from '@/image/icons';
+import { Fonts } from '@/utils/fonts';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 // Gunakan props bawaan Expo Router Tabs terbaru (navigateToTab & emitter)
@@ -108,6 +109,6 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 11,
-    fontWeight: '600',
+    fontFamily: Fonts.medium
   },
 });

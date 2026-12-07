@@ -1,5 +1,13 @@
+import { Fonts } from "@/utils/fonts";
 import React, { memo, useState } from "react";
-import { StyleSheet, Text, TextInput, TextInputProps, TouchableOpacity, View } from "react-native";
+import {
+    StyleSheet,
+    Text,
+    TextInput,
+    TextInputProps,
+    TouchableOpacity,
+    View,
+} from "react-native";
 import { SvgProps } from "react-native-svg";
 
 interface iFormInput extends TextInputProps {
@@ -33,21 +41,33 @@ export function FormInput({
     EyeOpenIcon,
     EyeClosedIcon,
     secureTextEntry,
+    onFocus,
+    onBlur,
     ...rest
 }: iFormInput) {
     const [isFocused, setIsFocused] = useState(false);
     const [isPasswordVisible, setIsPasswordVisible] = useState(false);
 
-    const safeValue = typeof value === 'string' ? value : '';
+    const safeValue = typeof value === "string" ? value : "";
     const shouldHideText = isPassword ? !isPasswordVisible : Boolean(secureTextEntry);
 
     const getActiveColor = () => {
-        if (error) return '#E53935';
-        if (isFocused || safeValue.trim().length > 0) return '#FFC107';
-        return '#8B8B8B';
+        if (error) return "#E53935";
+        if (isFocused || safeValue.trim().length > 0) return "#FFC107";
+        return "#8B8B8B";
     };
 
     const activeColor = getActiveColor();
+
+    const handleFocus: NonNullable<TextInputProps["onFocus"]> = (e) => {
+        setIsFocused(true);
+        onFocus?.(e);
+    };
+
+    const handleBlur: NonNullable<TextInputProps["onBlur"]> = (e) => {
+        setIsFocused(false);
+        onBlur?.(e);
+    };
 
     const renderEyeIcon = () => {
         if (isPasswordVisible && EyeOpenIcon) {
@@ -56,10 +76,9 @@ export function FormInput({
         if (!isPasswordVisible && EyeClosedIcon) {
             return <EyeClosedIcon width={20} height={20} fill={activeColor} color={activeColor} />;
         }
-        // Fallback teks/simbol ringan jika belum pass SVG mata
         return (
             <Text style={[styles.eyeFallbackText, { color: activeColor }]}>
-                {isPasswordVisible ? '👁' : '🙈'}
+                {isPasswordVisible ? "👁" : "🙈"}
             </Text>
         );
     };
@@ -77,8 +96,8 @@ export function FormInput({
                     placeholderTextColor="#8B8B8B"
                     autoCorrect={false}
                     spellCheck={false}
-                    onFocus={() => setIsFocused(true)}
-                    onBlur={() => setIsFocused(false)}
+                    onFocus={handleFocus}
+                    onBlur={handleBlur}
                     {...rest}
                 />
                 {isPassword && (
@@ -99,14 +118,13 @@ export function FormInput({
     );
 }
 
-
 const styles = StyleSheet.create({
     container: {
-        marginBottom: 15
+        marginBottom: 15,
     },
     title: {
         fontSize: 12,
-        fontWeight: '500',
+        fontFamily: Fonts.medium,
         marginLeft: 18,
         marginBottom: 5
     },
@@ -114,21 +132,21 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         height: 50,
         borderRadius: 10,
-        alignItems: 'center',
+        alignItems: "center",
         paddingHorizontal: 15,
-        flexDirection: 'row',
+        flexDirection: "row",
     },
     iconInput: {
-        marginRight: 15
+        marginRight: 15,
     },
     textInput: {
         flex: 1,
         paddingVertical: 0,
-        height: '100%'
+        height: "100%",
     },
     errorText: {
         fontSize: 11,
-        color: '#E53935',
+        color: "#E53935",
         marginLeft: 18,
         marginTop: 4,
     },
@@ -137,7 +155,7 @@ const styles = StyleSheet.create({
     },
     eyeButton: {
         marginLeft: 10,
-        justifyContent: 'center',
-        alignItems: 'center',
+        justifyContent: "center",
+        alignItems: "center",
     },
 });

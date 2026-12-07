@@ -1,18 +1,37 @@
 import { Gap } from "@/component/atoms";
-import { dummyProfile, logo } from "@/image/illustrator";
+import { NumberRank } from "@/component/atoms/NumberRank";
+import { logo, maskotRegister } from "@/image/illustrator"; // ganti ke default avatar jika punya file khusus
+import { Fonts } from "@/utils/fonts";
 import { Image, StyleSheet, Text, View } from "react-native";
 
-export function CardProfile() {
+interface iCardProfile {
+    name: string;
+    update?: string;
+    rankMcy?: number;
+    rankCar?: number;
+    avatar?: { uri: string };
+}
+
+export function CardProfile({ name, update, avatar, rankMcy, rankCar }: iCardProfile) {
+    const imageSource = avatar ?? maskotRegister;
+
     return (
         <View style={styles.card}>
             <View style={styles.containerProfile}>
                 <View style={styles.profileWrap}>
-                    <Image source={dummyProfile} style={styles.photoProfile} />
-                    <View> 
-                        <Text style={styles.text}>Welcome</Text>
-                        <Text style={styles.name}>Tomat</Text>
+                    <Image source={imageSource} style={styles.photoProfile} />
+                    <View style={styles.greetingBox}>
+                        <Text style={styles.text} numberOfLines={1}>
+                            Welcome
+                        </Text>
+                        <Text
+                            style={styles.name}
+                            numberOfLines={2}
+                            ellipsizeMode="tail"
+                        >
+                            {name}
+                        </Text>
                     </View>
-                    
                 </View>
                 <Image source={logo} style={styles.logoCard} />
             </View>
@@ -21,80 +40,66 @@ export function CardProfile() {
                 <View>
                     <Text style={styles.text}>Last Update Data : </Text>
                     <Gap height={10} />
-                    <Text style={styles.text}>12 Oktober 2026, 16:00:00</Text>
+                    <Text style={styles.text}>{update}</Text>
                 </View>
-
-                <View style={styles.peringkatWrap}>
-                    <View style={styles.rankWrap}>
-                        <Text style={styles.numberRank}># 1</Text>
-                        <Text style={styles.typeRank}>mcy</Text>
-                    </View>
-                    <Gap width={27} />
-                    <View style={styles.rankWrap}>
-                        <Text style={styles.numberRank}># 30</Text>
-                        <Text style={styles.typeRank}>car</Text>
-                    </View>
-                </View>
+                <NumberRank rankMcy={rankMcy} rankCar={rankCar} />
             </View>
         </View>
-    )
+    );
 }
 
 const styles = StyleSheet.create({
     card: {
-        backgroundColor: '#FFD54F',
+        backgroundColor: "#FFD54F",
         padding: 26,
         borderBottomLeftRadius: 30,
         borderBottomRightRadius: 30,
     },
     containerProfile: {
-      flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'flex-start',
+        flexDirection: "row",
+        justifyContent: "space-between",
+        alignItems: "center",
+        gap: 8,
+        marginBottom: 23,
     },
     profileWrap: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: 23,
+        flex: 1,
+        minWidth: 0,
+        flexDirection: "row",
+        alignItems: "center",
+    },
+    greetingBox: {
+        flex: 1,
+        minWidth: 0,
     },
     photoProfile: {
         height: 80,
         width: 80,
         borderRadius: 40,
-        marginRight: 10
+        marginRight: 10,
+        flexShrink: 0,
+        resizeMode: "cover",
+        backgroundColor: "#FFFFFF",
     },
     text: {
         fontSize: 14,
-        fontWeight: '400'
+        fontFamily: Fonts.medium
     },
     name: {
         fontSize: 18,
-        fontWeight: '700',
-        marginTop: 5
+        fontFamily: Fonts.bold,
+        marginTop: 5,
     },
     logoCard: {
         width: 80,
         height: 30,
-        resizeMode: 'contain',
+        flexShrink: 0,
+        resizeMode: "contain",
     },
     dataRank: {
-        flexDirection: 'row',
-        alignItems: 'center',
+        flexDirection: "row",
+        alignItems: "center",
         marginBottom: 10,
-        justifyContent: 'space-between'
+        justifyContent: "space-between",
     },
-    peringkatWrap: {
-        flexDirection: 'row',
-    },
-    rankWrap: {
-        alignItems: 'center'
-    },
-    numberRank: {
-        fontSize: 30,
-        fontWeight: '800'
-    },
-    typeRank: {
-        fontSize: 14,
-        fontWeight: '400'
-    }
-})
+});

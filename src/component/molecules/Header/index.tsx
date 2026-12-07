@@ -1,4 +1,5 @@
 import { ArrowBack } from "@/component/atoms";
+import { Fonts } from "@/utils/fonts";
 import { Href, router } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -55,6 +56,6 @@ const styles = StyleSheet.create({
     },
     title: {
         fontSize: 20,
-        fontWeight: '500'
+        fontFamily: Fonts.semiBold
     }
 });
