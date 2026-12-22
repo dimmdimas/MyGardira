@@ -15,6 +15,8 @@ interface MonthlyLeaderboardRpcRow {
   avatar_url: string | null;
   total_mcy: number | string;
   total_car: number | string;
+  rank_mcy: number | string;
+  rank_car: number | string;
 }
 
 export interface OptimizedLeaderboardEntry extends LeaderboardEntry {
@@ -28,11 +30,12 @@ function mapRankedEntries(
     avatar: string | null;
     avatarSource: SingleImageSource;
     total: number;
+    rank: number;
   }[],
   prefix: "mcy" | "car"
 ): OptimizedLeaderboardEntry[] {
   return [...baseItems]
-    .sort((a, b) => b.total - a.total)
+    .sort((a, b) => a.rank - b.rank)
     .map((item, idx) => ({
       id: `${prefix}-${item.nik}-${idx}`,
       nik: item.nik,
@@ -113,14 +116,17 @@ export default function Leaderboard() {
           avatarSource: buildAvatarSource(cleanAvatar),
           totalMcy: Number(item.total_mcy ?? 0),
           totalCar: Number(item.total_car ?? 0),
+          rankMcy: Number(item.rank_mcy ?? 0),
+          rankCar: Number(item.rank_car ?? 0),
         };
       });
 
       setMcyRank(
         mapRankedEntries(
-          baseItems.map(({ totalMcy, totalCar: _car, ...rest }) => ({
+          baseItems.map(({ totalMcy, rankMcy, totalCar: _car, rankCar: _rCar, ...rest }) => ({
             ...rest,
             total: totalMcy,
+            rank: rankMcy,
           })),
           "mcy"
         )
@@ -128,9 +134,10 @@ export default function Leaderboard() {
 
       setCarRank(
         mapRankedEntries(
-          baseItems.map(({ totalCar, totalMcy: _mcy, ...rest }) => ({
+          baseItems.map(({ totalCar, rankCar, totalMcy: _mcy, rankMcy: _rMcy, ...rest }) => ({
             ...rest,
             total: totalCar,
+            rank: rankCar,
           })),
           "car"
         )

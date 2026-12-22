@@ -10,9 +10,17 @@ interface iCardProfile {
     rankMcy?: number;
     rankCar?: number;
     avatar?: { uri: string };
+    showRank?: boolean;
 }
 
-export function CardProfile({ name, update, avatar, rankMcy, rankCar }: iCardProfile) {
+export function CardProfile({
+    name,
+    update,
+    avatar,
+    rankMcy,
+    rankCar,
+    showRank = true,
+}: iCardProfile) {
     const imageSource = avatar ?? maskotRegister;
 
     return (
@@ -42,7 +50,7 @@ export function CardProfile({ name, update, avatar, rankMcy, rankCar }: iCardPro
                     <Gap height={10} />
                     <Text style={styles.text}>{update}</Text>
                 </View>
-                <NumberRank rankMcy={rankMcy} rankCar={rankCar} />
+                {showRank && <NumberRank rankMcy={rankMcy} rankCar={rankCar} />}
             </View>
         </View>
     );
@@ -83,7 +91,7 @@ const styles = StyleSheet.create({
     },
     text: {
         fontSize: 14,
-        fontFamily: Fonts.medium
+        fontFamily: Fonts.medium,
     },
     name: {
         fontSize: 18,

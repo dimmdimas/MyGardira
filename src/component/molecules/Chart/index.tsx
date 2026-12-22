@@ -1,6 +1,12 @@
 import { Fonts } from '@/utils/fonts';
-import { useMemo } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import {
+    LayoutChangeEvent,
+    Platform,
+    StyleSheet,
+    Text,
+    View,
+} from 'react-native';
 import { BarChart } from 'react-native-chart-kit/v2';
 
 export type PerformanceItem = {
@@ -20,9 +26,13 @@ interface ChartProps {
   data?: PerformanceInputItem[];
 }
 
+const SERIES_CONFIG = [
+  { yKey: 'mcy', label: 'MCY', color: '#1E1E1E' },
+  { yKey: 'car', label: 'CAR', color: '#E5A900' },
+] as const;
+
 export function Chart({ data }: ChartProps) {
-  const { width } = useWindowDimensions();
-  const chartWidth = Math.max(width - 70, 240);
+  const [wrapperWidth, setWrapperWidth] = useState<number | null>(null);
 
   const chartData: PerformanceItem[] = useMemo(() => {
     if (!data || data.length === 0) {
@@ -39,27 +49,46 @@ export function Chart({ data }: ChartProps) {
   const yMax = useMemo(() => {
     const highest = Math.max(0, ...chartData.flatMap((d) => [d.mcy, d.car]));
     const step = highest >= 500 ? 200 : highest >= 100 ? 50 : 20;
-    return Math.max(20, Math.ceil((highest * 1.25) / step) * step);
+    return Math.max(20, Math.ceil((highest * 1.35) / step) * step);
   }, [chartData]);
+
+  const handleLayout = (event: LayoutChangeEvent) => {
+    const measured = Math.floor(event.nativeEvent.layout.width);
+    if (measured > 0 && measured !== wrapperWidth) {
+      setWrapperWidth(measured);
+    }
+  };
+
+  const chartWidth = Math.max((wrapperWidth ?? 300) - 8, 220);
 
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>Performance History</Text>
+      <View style={styles.headerRow}>
+        <Text style={styles.title}>Performance History</Text>
 
-      <View style={styles.chartWrapper}>
+        <View style={styles.legendRow}>
+          {SERIES_CONFIG.map((item) => (
+            <View key={item.yKey} style={styles.legendItem}>
+              <View style={[styles.legendDot, { backgroundColor: item.color }]} />
+              <Text style={styles.legendText}>{item.label}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+
+      <View style={styles.chartWrapper} onLayout={handleLayout}>
         {chartData.length > 0 ? (
-          <BarChart
-            data={chartData}
-            xKey="month"
-            series={[
-              { yKey: 'mcy', label: 'MCY', color: '#1E1E1E' },
-              { yKey: 'car', label: 'CAR', color: '#E5A900' },
-            ]}
-            showValuesOnTopOfBars
-            width={chartWidth}
-            height={290}
-            yDomain={[0, yMax]}
-          />
+          <View style={styles.chartClip}>
+            <BarChart
+              data={chartData}
+              xKey="month"
+              series={[...SERIES_CONFIG]}
+              showValuesOnTopOfBars
+              width={chartWidth}
+              height={290}
+              yDomain={[0, yMax]}
+            />
+          </View>
         ) : (
           <Text style={styles.emptyText}>Belum ada data performa bulanan.</Text>
         )}
@@ -73,24 +102,55 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 16,
-    // paddingHorizontal: 26
     marginTop: 16,
+    overflow: 'hidden',
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+    gap: 8,
   },
   title: {
     fontSize: 15,
     fontFamily: Fonts.bold,
     color: '#1C1C1E',
-    marginBottom: 12,
+  },
+  legendRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  legendDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  legendText: {
+    fontSize: 11,
+    fontFamily: Fonts.bold,
+    color: '#1C1C1E',
   },
   chartWrapper: {
-    paddingTop: 16,
-    overflow: 'visible',
+    width: '100%',
+    paddingTop: 12,
+  },
+  chartClip: {
+    width: '100%',
+    overflow: 'hidden',
+    ...(Platform.OS === 'web' ? ({ maxWidth: '100%' } as object) : null),
   },
   emptyText: {
     fontSize: 13,
     color: '#6E6E73',
     textAlign: 'center',
     paddingVertical: 48,
-    fontFamily: Fonts.bold
-  }
+    fontFamily: Fonts.bold,
+  },
 });

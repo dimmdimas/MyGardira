@@ -1,9 +1,51 @@
 import { Home, Leaderboard, Performance, Profile } from '@/image/icons';
 import { Fonts } from '@/utils/fonts';
+import { isPrivilegedRole } from '@/utils/role';
+import { supabase } from '@/utils/supabase';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 // Gunakan props bawaan Expo Router Tabs terbaru (navigateToTab & emitter)
 export function CustomTabBar({ state, descriptors, emitter, navigateToTab }: any) {
+  const [isPrivileged, setIsPrivileged] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    async function syncRole() {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      const user = session?.user;
+      if (!user) {
+        if (active) setIsPrivileged(false);
+        return;
+      }
+
+      const { data } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('auth_user_id', user.id)
+        .maybeSingle();
+
+      if (active) {
+        setIsPrivileged(isPrivilegedRole(data?.role));
+      }
+    }
+
+    syncRole();
+
+    const { data: authSub } = supabase.auth.onAuthStateChange(() => {
+      syncRole();
+    });
+
+    return () => {
+      active = false;
+      authSub.subscription.unsubscribe();
+    };
+  }, []);
+
   const renderIcon = (routeName: string, isFocused: boolean) => {
     const iconColor = isFocused ? '#FFFFFF' : '#1E1E1E';
     const iconSize = 20;
@@ -23,23 +65,35 @@ export function CustomTabBar({ state, descriptors, emitter, navigateToTab }: any
     }
   };
 
+  const visibleRoutes = state.routes.filter((route: any) => {
+    const options = descriptors[route.key]?.options;
+    if (options?.href === null) return false;
+    if (isPrivileged && route.name.toLowerCase() === 'performance') return false;
+    return true;
+  });
+
   return (
     <View style={styles.outerWrapper}>
       <View style={styles.pillContainer}>
-        {state.routes.map((route: any, index: number) => {
+        {visibleRoutes.map((route: any) => {
+          const originalIndex = state.routes.findIndex((r: any) => r.key === route.key);
           const { options } = descriptors[route.key];
           const label = options.title !== undefined ? options.title : route.name;
-          const isFocused = state.index === index;
+          const isFocused = state.index === originalIndex;
 
           const onPress = () => {
-            const event = emitter.emit({
-              type: 'tabPress',
-              target: route.key,
-              canPreventDefault: true,
-            });
+            const event = emitter?.emit
+              ? emitter.emit({
+                  type: 'tabPress',
+                  target: route.key,
+                  canPreventDefault: true,
+                })
+              : { defaultPrevented: false };
 
             if (!isFocused && !event.defaultPrevented) {
-              navigateToTab(route.key); // Menggunakan route.key sesuai tipe terbaru
+              if (typeof navigateToTab === 'function') {
+                navigateToTab(route.key);
+              }
             }
           };
 
@@ -109,6 +163,6 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 11,
-    fontFamily: Fonts.medium
+    fontFamily: Fonts.medium,
   },
 });

@@ -61,12 +61,12 @@ export default function Login() {
                 loginEmail = resolvedEmail;
             }
 
-            const { error: signInError } = await supabase.auth.signInWithPassword({
+            const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
                 email: loginEmail,
                 password: cleanPassword,
             });
 
-            if (signInError) {
+            if (signInError || !signInData.user) {
                 showPopup({
                     variant: "error",
                     title: "Login Gagal",
@@ -76,7 +76,24 @@ export default function Login() {
                 return;
             }
 
-            router.replace("/(tabs)/home");
+            // Cek role di profiles berdasarkan auth_user_id
+            const { data: profileData, error: profileError } = await supabase
+                .from("profiles")
+                .select("role")
+                .eq("auth_user_id", signInData.user.id)
+                .maybeSingle();
+
+            if (profileError) {
+                console.error("Gagal membaca role profile:", profileError.message);
+            }
+
+            const normalizedRole = profileData?.role?.trim().toLowerCase();
+
+            if (normalizedRole === "admin") {
+                router.replace("/admin");
+            } else {
+                router.replace("/(tabs)/home");
+            }
         } catch {
             showPopup({
                 variant: "error",

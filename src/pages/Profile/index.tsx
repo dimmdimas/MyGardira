@@ -6,11 +6,16 @@ import {
     formatRupiah,
     getPreviousYearMonth,
 } from "@/utils/incentiveCalculator";
+import { isPrivilegedRole } from "@/utils/role";
 import { supabase } from "@/utils/supabase";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+interface ProfileProps {
+  showSummary?: boolean;
+}
 
 interface ProfileRecord {
   id: number;
@@ -53,7 +58,7 @@ function getTwoMonthsAgoStartStr(refDate: Date = new Date()): string {
   return `${y}-${String(m).padStart(2, "0")}-01`;
 }
 
-export default function Profile() {
+export default function Profile({ showSummary = true }: ProfileProps) {
   const { showPopup } = usePopup();
 
   const [profile, setProfile] = useState<ProfileRecord | null>(null);
@@ -113,8 +118,11 @@ export default function Profile() {
 
         setProfile(profileData);
 
+        const isPrivileged = isPrivilegedRole(profileData?.role);
+        const shouldLoadSummary = showSummary && !isPrivileged;
         const cleanNik = profileData?.nik ? String(profileData.nik).trim() : "";
-        if (cleanNik) {
+
+        if (shouldLoadSummary && cleanNik) {
           const now = new Date();
           const currentYear = now.getFullYear();
           const currentMonth = now.getMonth() + 1;
@@ -165,7 +173,7 @@ export default function Profile() {
         setRefreshing(false);
       }
     },
-    [showPopup]
+    [showPopup, showSummary]
   );
 
   useFocusEffect(
@@ -174,7 +182,14 @@ export default function Profile() {
     }, [fetchProfileData])
   );
 
+  const isPrivileged = isPrivilegedRole(profile?.role);
+  const shouldShowSummary = showSummary && !isPrivileged;
+
   const comparison = useMemo(() => {
+    if (!shouldShowSummary) {
+      return null;
+    }
+
     const now = new Date();
     const currYear = now.getFullYear();
     const currMonth = now.getMonth() + 1;
@@ -197,7 +212,7 @@ export default function Profile() {
     }
 
     return calculateMonthlyIncentiveComparison(currMcy, currCar, prevMcy, prevCar);
-  }, [ppdItems]);
+  }, [ppdItems, shouldShowSummary]);
 
   const executeSignOut = async () => {
     try {
@@ -244,10 +259,15 @@ export default function Profile() {
     ? { uri: profile.avatar_url.trim() }
     : undefined;
 
+  const normalizedRole = profile?.role?.trim().toLowerCase();
   const unitLabel =
-    profile?.role?.trim().toLowerCase() === "user"
+    normalizedRole === "user"
       ? "PPS Jateng"
-      : profile?.role?.trim() || "";
+      : normalizedRole === "admin"
+        ? "OSH-Jtg · Admin"
+        : normalizedRole === "developer"
+          ? "[DEV]"
+          : profile?.role?.trim() || "";
 
   return (
     <SafeAreaView style={styles.container}>
@@ -268,13 +288,17 @@ export default function Profile() {
             initialImage={initialAvatar}
           />
 
-          <SummaryProfile
-            rankMcy={rank?.rank_mcy ?? 0}
-            rankCar={rank?.rank_car ?? 0}
-            amount={loading ? "Memuat..." : formatRupiah(comparison.currentIncentive.totalIncentive)}
-            percentage={loading ? "..." : comparison.percentageText}
-            symbolPercentage={comparison.symbolPercentage}
-          />
+          {shouldShowSummary && comparison && (
+            <SummaryProfile
+              rankMcy={rank?.rank_mcy ?? 0}
+              rankCar={rank?.rank_car ?? 0}
+              amount={loading ? "Memuat..." : formatRupiah(comparison.currentIncentive.totalIncentive)}
+              percentage={loading ? "..." : comparison.percentageText}
+              symbolPercentage={comparison.symbolPercentage}
+            />
+          )}
+
+          <Gap height={20} />
 
           <Button
             title="Edit Profile"

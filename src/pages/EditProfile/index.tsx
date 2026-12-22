@@ -3,9 +3,10 @@ import { Banner, FormInput, PhotoProfile } from "@/component/molecules";
 import { usePopup } from "@/component/molecules/AppPopup/AppPopup";
 import { Eye, Mail, NoEye, Password, Person } from "@/image/icons";
 import { supabase } from "@/utils/supabase";
+import * as FileSystem from "expo-file-system/legacy";
 import * as ImageManipulator from "expo-image-manipulator";
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
     KeyboardAvoidingView,
     Platform,
@@ -19,29 +20,83 @@ function isValidEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
 
-async function uploadAvatarCompressed(
-  photoUri: string,
-  userId: string
-): Promise<string> {
-  const manipulated = await ImageManipulator.manipulateAsync(
-    photoUri,
-    [{ resize: { width: 512 } }],
-    {
-      compress: 0.75,
-      format: ImageManipulator.SaveFormat.JPEG,
-    }
-  );
+function base64ToUint8Array(base64: string): Uint8Array {
+  const cleaned = base64.replace(/^data:.*;base64,/, "");
+  const binaryString = atob(cleaned);
+  const bytes = new Uint8Array(binaryString.length);
+  for (let i = 0; i < binaryString.length; i++) {
+    bytes[i] = binaryString.charCodeAt(i);
+  }
+  return bytes;
+}
 
-  const response = await fetch(manipulated.uri);
+async function uriToBytes(uri: string): Promise<Uint8Array> {
+  const trimmed = uri.trim();
+
+  if (Platform.OS !== "web" && (trimmed.startsWith("file://") || trimmed.startsWith("content://"))) {
+    const info = await FileSystem.getInfoAsync(trimmed);
+    if (!info.exists) {
+      throw new Error("File foto tidak ditemukan di penyimpanan lokal.");
+    }
+
+    const base64 = await FileSystem.readAsStringAsync(trimmed, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+
+    const bytes = base64ToUint8Array(base64);
+    if (bytes.byteLength <= 20) {
+      throw new Error("Hasil baca foto kosong atau tidak valid.");
+    }
+    return bytes;
+  }
+
+  const response = await fetch(trimmed);
   if (!response.ok) {
-    throw new Error("Gagal membaca file foto yang dikompres.");
+    throw new Error(`Gagal membaca file foto (HTTP ${response.status}).`);
   }
 
   const arrayBuffer = await response.arrayBuffer();
   const bytes = new Uint8Array(arrayBuffer);
 
   if (bytes.byteLength <= 20) {
-    throw new Error("Hasil kompresi foto kosong atau tidak valid.");
+    throw new Error("Hasil baca foto kosong atau tidak valid.");
+  }
+
+  return bytes;
+}
+
+async function uploadAvatarCompressed(
+  photoUri: string,
+  userId: string
+): Promise<string> {
+  let targetUri = photoUri;
+
+  try {
+    const manipulated = await ImageManipulator.manipulateAsync(
+      photoUri,
+      [{ resize: { width: 512 } }],
+      {
+        compress: 0.75,
+        format: ImageManipulator.SaveFormat.JPEG,
+      }
+    );
+    if (manipulated?.uri) {
+      targetUri = manipulated.uri;
+    }
+  } catch (manipErr) {
+    console.warn("ImageManipulator fallback ke URI asli:", manipErr);
+  }
+
+  let bytes: Uint8Array;
+  try {
+    bytes = await uriToBytes(targetUri);
+  } catch (readErr) {
+    if (targetUri !== photoUri) {
+      console.warn("Baca hasil kompresi gagal, coba URI asli:", readErr);
+      bytes = await uriToBytes(photoUri);
+    } else {
+      throw readErr;
+    }
   }
 
   const filePath = `${userId}/${Date.now()}.jpg`;
@@ -54,7 +109,7 @@ async function uploadAvatarCompressed(
     });
 
   if (uploadError) {
-    throw new Error(uploadError.message);
+    throw new Error(`Upload avatar gagal: ${uploadError.message}`);
   }
 
   const { data } = supabase.storage.from("avatars").getPublicUrl(filePath);
@@ -80,6 +135,14 @@ export default function EditProfile() {
 
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
+
+  const handleBack = useCallback(() => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/profile");
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -118,7 +181,7 @@ export default function EditProfile() {
             title: "Gagal Memuat Profil",
             message: profileError.message || "Tidak dapat memuat data profil.",
             primaryText: "Kembali",
-            onPrimaryPress: () => router.back(),
+            onPrimaryPress: handleBack,
           });
           return;
         }
@@ -137,7 +200,7 @@ export default function EditProfile() {
     return () => {
       active = false;
     };
-  }, [showPopup]);
+  }, [handleBack, showPopup]);
 
   const handleSave = async () => {
     if (saving || loading) return;
@@ -209,17 +272,34 @@ export default function EditProfile() {
         setCacheBust(Date.now());
       }
 
-      if (emailChanged || passwordChanged) {
-        const authPayload: { email?: string; password?: string } = {};
-        if (emailChanged) authPayload.email = cleanEmail;
-        if (passwordChanged) authPayload.password = password;
+      if (emailChanged) {
+        const { data, error: fnErr } = await supabase.functions.invoke(
+          "change-email",
+          {
+            body: { newEmail: cleanEmail },
+          }
+        );
 
-        const { error: authError } = await supabase.auth.updateUser(authPayload);
-        if (authError) {
-          throw new Error(authError.message);
+        if (fnErr || data?.error) {
+          throw new Error(
+            data?.error || fnErr?.message || "Gagal memperbarui email."
+          );
         }
 
-        if (emailChanged) setInitialEmail(cleanEmail);
+        await supabase.auth.refreshSession();
+        setInitialEmail(cleanEmail);
+      }
+
+      if (passwordChanged) {
+        const { error: passErr } = await supabase.auth.updateUser({
+          password,
+        });
+        if (passErr) {
+          throw new Error(passErr.message);
+        }
+      }
+
+      if (emailChanged || passwordChanged) {
         setPassword("");
         setConfirmPassword("");
       }
@@ -227,15 +307,16 @@ export default function EditProfile() {
       showPopup({
         variant: "success",
         title: "Berhasil",
-        message: emailChanged
-          ? "Perubahan disimpan. Silakan cek email baru jika diperlukan konfirmasi."
-          : "Perubahan profil berhasil disimpan.",
+        message: "Perubahan profil berhasil disimpan.",
         primaryText: "Selesai",
-        onPrimaryPress: () => router.back(),
+        onPrimaryPress: handleBack,
       });
     } catch (err: unknown) {
+      console.error("EDIT_PROFILE_SAVE_ERROR:", err);
       const msg =
-        err instanceof Error ? err.message : "Terjadi kesalahan saat menyimpan perubahan.";
+        err instanceof Error
+          ? err.message
+          : "Terjadi kesalahan saat menyimpan perubahan.";
       showPopup({
         variant: "error",
         title: "Gagal Menyimpan",
@@ -247,9 +328,17 @@ export default function EditProfile() {
     }
   };
 
-  const initialAvatar = avatarUrl
-    ? { uri: `${avatarUrl}${avatarUrl.includes("?") ? "&" : "?"}v=${cacheBust}` }
-    : undefined;
+  const activeAvatarSource = useMemo(() => {
+    if (photoUri) {
+      return { uri: photoUri };
+    }
+    if (!avatarUrl) {
+      return undefined;
+    }
+    return {
+      uri: `${avatarUrl}${avatarUrl.includes("?") ? "&" : "?"}v=${cacheBust}`,
+    };
+  }, [avatarUrl, cacheBust, photoUri]);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -267,9 +356,12 @@ export default function EditProfile() {
           <View style={styles.content}>
             <View style={styles.avatarWrap}>
               <PhotoProfile
+                key={photoUri ?? avatarUrl ?? "default-avatar"}
                 type="add"
-                initialImage={initialAvatar}
-                onChangeImage={(uri) => setPhotoUri(uri)}
+                initialImage={activeAvatarSource}
+                onChangeImage={(uri) => {
+                  setPhotoUri(uri || null);
+                }}
                 name={loading ? "Memuat..." : nama}
                 unit={role}
               />
@@ -277,7 +369,6 @@ export default function EditProfile() {
 
             <Gap height={25} />
 
-            {/* Nama Lengkap (Disabled / Read-only) */}
             <View pointerEvents="none" style={styles.disabledBox}>
               <FormInput
                 title="Nama Lengkap"
@@ -289,7 +380,6 @@ export default function EditProfile() {
               />
             </View>
 
-            {/* NIK (Disabled / Read-only) */}
             <View pointerEvents="none" style={styles.disabledBox}>
               <FormInput
                 title="NIK"
@@ -302,7 +392,6 @@ export default function EditProfile() {
               />
             </View>
 
-            {/* Email (Editable) */}
             <FormInput
               title="Email"
               Icon={Mail}
@@ -318,7 +407,6 @@ export default function EditProfile() {
               errorMessage="Format email tidak valid"
             />
 
-            {/* Password Baru (Editable) */}
             <FormInput
               title="Password Baru"
               Icon={Password}
@@ -331,7 +419,6 @@ export default function EditProfile() {
               isPassword
             />
 
-            {/* Confirm Password (Editable) */}
             <FormInput
               title="Confirm Password"
               Icon={Password}
@@ -356,7 +443,7 @@ export default function EditProfile() {
             <Button
               title="Batal"
               color="#F9F9F9"
-              onPress={() => router.back()}
+              onPress={handleBack}
               disabled={saving}
             />
           </View>
